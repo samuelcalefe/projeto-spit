@@ -622,3 +622,9 @@ while (p1["hp"] > 0 or p2["hp"] > 0) and inimigo["hp"] > 0:
     estado["turnos"] += 1
     if p1["skills"]["ult"]: p1["ult"] = clamp(p1["ult"] + 10, 0, 100)
     if p2["skills"]["ult"]: p2["ult"] = clamp(p2["ult"] + 10, 0, 100)
+
+mvp = f"{p1['nome']} ({p1['dano']})" if p1["dano"] > p2["dano"] else (f"{p2['nome']} ({p2['dano']})" if p2["dano"] > p1["dano"] else f"Empate ({p1['dano']})")
+print("------ Estatísticas Finais ------")
+print("Os jogadores venceram! yippie!" if inimigo["hp"] <= 0 else "Os jogadores perderam... womp womp")
+print(f"Turnos: {estado['turnos']} | Dano levado: {estado['dano_levado']} | Dano causado: {estado['dano_causado']}")
+print(f"Dano {p1['nome']}: {p1['dano']} | Dano {p2['nome']}: {p2['dano']} | Upgrades: {estado['upgrades']} | MVP: {mvp}")
