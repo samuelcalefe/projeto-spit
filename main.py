@@ -576,3 +576,49 @@ def turno_inimigo():
             alvo["skip"] = True; print(f"{alvo['nome']} foi congelado!")
             if inimigo["rage"] and not combo: combo = True; turnos_extra += 1
         wait(); clear()
+    clear()
+print("-----------------------------------\n        Batalha iniciada!\n-----------------------------------")
+wait(1.5); clear()
+
+while (p1["hp"] > 0 or p2["hp"] > 0) and inimigo["hp"] > 0:
+    if inimigo["fogo"] > 0:
+        real = dano_no_inimigo(15, p1, False)
+        print(f"O inimigo queimou! -{real} HP")
+        inimigo["fogo"] -= 1; wait(); clear()
+    if inimigo["hp"] <= 0: break
+
+    if estado["lobo_t"] > 0:
+        real = dano_no_inimigo(15, p2, False)
+        print(f"O lobo atacou e causou {real} de dano!")
+        estado["lobo_t"] -= 1; wait(); clear()
+    if inimigo["hp"] <= 0: break
+
+    for j, is_p1, fn_turno in [(p1, True, turno_p1), (p2, False, turno_p2)]:
+        if j["hp"] > 0 and inimigo["hp"] > 0:
+            processar_fogo_jogador(j)
+            if j["hp"] > 0:
+                if estado["turnos"] > 0 and estado["turnos"] % 3 == 0:
+                    abrir_upgrades(j, is_p1)
+                fn_turno()
+
+    if inimigo["hp"] <= 0: break
+
+    if inimigo["hp"] <= 125 and not inimigo["rage"]:
+        print("O inimigo entrou em FÚRIA! Status aumentados e ganhou Parry e Charge!")
+        inimigo["max_hp"], inimigo["hp"], inimigo["rage"] = 500, 375, True
+        wait(); clear()
+
+    turno_inimigo()
+
+    for k in ["distress", "atk_debuff", "def_debuff"]:
+        if inimigo[k] > 0: inimigo[k] -= 1
+    for k in ["speed_t", "coelho_t"]:
+        if estado[k] > 0: estado[k] -= 1
+    if p1["taunt_t"] > 0:
+        p1["taunt_t"] -= 1
+        if p1["taunt_t"] == 0: p1["taunt_on"] = False
+    p2["parry"] = False
+
+    estado["turnos"] += 1
+    if p1["skills"]["ult"]: p1["ult"] = clamp(p1["ult"] + 10, 0, 100)
+    if p2["skills"]["ult"]: p2["ult"] = clamp(p2["ult"] + 10, 0, 100)
