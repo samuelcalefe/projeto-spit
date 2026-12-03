@@ -490,12 +490,16 @@ def turno_p2():
 
 # Trecho desenvolvido por Samuel
 
+# Trecho desenvolvido por Samuel
+
 def turno_inimigo():
-    if p1["hp"] <= 0 and p2["hp"] <= 0: return
+    if p1["hp"] <= 0 and p2["hp"] <= 0:
+        return
     if inimigo["skip"]:
         print("O inimigo está atordoado e perdeu o turno!")
         inimigo["skip"] = inimigo["frozen"] = inimigo["defend"] = inimigo["parry"] = False
-        wait(); clear(); return
+        wait(); clear()
+        return
 
     turnos_extra, combo = 1, False
     while turnos_extra > 0 and (p1["hp"] > 0 or p2["hp"] > 0) and inimigo["hp"] > 0:
@@ -503,22 +507,30 @@ def turno_inimigo():
 
         if (p1["charge"] or p1["mot_atk"] or p2["mot_atk"]) and random.randint(1, 100) <= 55:
             inimigo["defend"] = True
-            print("O inimigo sentiu a pressão e assumiu postura defensiva!"); wait(); clear(); continue
+            print("O inimigo sentiu a pressão e assumiu postura defensiva!")
+            wait(); clear()
+            continue
 
         if inimigo["rage"] and not inimigo["charge"] and not inimigo["parry"] and random.randint(1, 100) <= 30:
             if random.randint(1, 2) == 1:
-                inimigo["charge"] = True; print("O inimigo carregou o próximo ataque!")
+                inimigo["charge"] = True
+                print("O inimigo carregou o próximo ataque!")
             else:
-                inimigo["parry"] = True; print("O inimigo entrou em postura de Parry!")
-            wait(); clear(); continue
+                inimigo["parry"] = True
+                print("O inimigo entrou em postura de Parry!")
+            wait(); clear()
+            continue
 
         ratio = inimigo["hp"] / inimigo["max_hp"]
         if inimigo["hp"] < inimigo["max_hp"] - 15 and ratio <= 0.65 and random.randint(1, 100) <= (65 if ratio <= 0.25 else 35):
             cura = 50 if inimigo["rage"] else 30
             inimigo["hp"] = clamp(inimigo["hp"] + cura, 0, inimigo["max_hp"])
-            print(f"O inimigo se curou em {cura} HP!"); wait(); clear(); continue
+            print(f"O inimigo se curou em {cura} HP!")
+            wait(); clear()
+            continue
 
-        if p1["taunt_on"] and p1["hp"] > 0: alvo = p1
+        if p1["taunt_on"] and p1["hp"] > 0:
+            alvo = p1
         elif p1["hp"] > 0 and p2["hp"] > 0:
             peso = 50 + (25 if p1["hp"] < p2["hp"] else -25) + (30 if p2["parry"] else 0)
             alvo = p1 if random.randint(1, 100) <= clamp(peso, 10, 90) else p2
@@ -526,57 +538,85 @@ def turno_inimigo():
             alvo = p1 if p1["hp"] > 0 else p2
 
         acao = random.choice(["atk", "fire", "ice"] + (["aoe"] if inimigo["rage"] else []))
-    if acao == "aoe":
+
+        if acao == "aoe":
             base = 35 // (2 if inimigo["distress"] > 0 else 1)
             for j in [p1, p2]:
-                if j["hp"] <= 0: continue
+                if j["hp"] <= 0:
+                    continue
                 if (j == p1 and p1_desviou()) or (j == p2 and estado["speed_t"] > 0 and random.randint(1, 4) == 1):
                     print(f"Ataque em área! Mas {j['nome']} desviou!")
                 elif j == p2 and p2["parry"]:
-                    ref = dano_no_inimigo(base, p2, False); inimigo["skip"] = True; p2["parry"] = False
+                    ref = dano_no_inimigo(base, p2, False)
+                    inimigo["skip"] = True
+                    p2["parry"] = False
                     print(f"{p2['nome']} deu PARRY no ataque em área! -{ref} HP no inimigo!")
                 else:
                     dano = int(base * (1.25 if j["skip"] else 1) * (0.8 if j == p1 and p1["taunt_on"] else 1))
                     print(f"Ataque louco atingiu {j['nome']} em {dano_no_jogador(j, dano)} HP!")
-            wait(); clear(); continue
+            wait(); clear()
+            continue
 
         if (alvo == p1 and p1_desviou()) or (alvo == p2 and estado["speed_t"] > 0 and random.randint(1, 4) == 1):
-            print(f"O inimigo atacou {alvo['nome']}, mas ele(a) desviou!"); wait(); clear(); continue
+            print(f"O inimigo atacou {alvo['nome']}, mas ele(a) desviou!")
+            wait(); clear()
+            continue
 
         if acao == "atk":
             dano = random.randint(10, 35) if inimigo["rage"] else random.randint(7, 28)
-            if inimigo["charge"]: dano *= 2; inimigo["charge"] = False
+            if inimigo["charge"]:
+                dano *= 2
+                inimigo["charge"] = False
         elif acao == "fire":
             dano = random.randint(12, 40) if inimigo["rage"] else random.randint(10, 36)
         else:
             dano = random.randint(10, 35) if inimigo["rage"] else random.randint(8, 30)
-            if alvo["fogo"] > 0: dano *= 2; print("Choque térmico! Dano dobrado!")
+            if alvo["fogo"] > 0:
+                dano *= 2
+                print("Choque térmico! Dano dobrado!")
 
-        if inimigo["atk_debuff"] > 0: dano = max(0, dano - 7)
-        if inimigo["distress"] > 0: dano //= 2
-        if alvo == p1 and p1["taunt_on"]: dano = int(dano * 0.8)
-        if alvo["skip"]: dano = int(dano * 1.25)
+        if inimigo["atk_debuff"] > 0:
+            dano = max(0, dano - 7)
+        if inimigo["distress"] > 0:
+            dano //= 2
+        if alvo == p1 and p1["taunt_on"]:
+            dano = int(dano * 0.8)
+        if alvo["skip"]:
+            dano = int(dano * 1.25)
 
         if alvo == p2 and p2["parry"]:
-            ref = dano_no_inimigo(dano, p2, False); inimigo["skip"] = True; p2["parry"] = False
-            print(f"{p2['nome']} deu PARRY e refletiu {ref} de dano, derrubando o inimigo!"); wait(); clear(); continue
+            ref = dano_no_inimigo(dano, p2, False)
+            inimigo["skip"] = True
+            p2["parry"] = False
+            print(f"{p2['nome']} deu PARRY e refletiu {ref} de dano, derrubando o inimigo!")
+            wait(); clear()
+            continue
 
         crit = (acao == "atk" and (alvo["skip"] or (inimigo["rage"] and random.randint(1, 4) == 4)))
-        if crit: dano = int(dano * 1.5)
+        if crit:
+            dano = int(dano * 1.5)
         final = dano_no_jogador(alvo, dano)
         nomes_acao = {"atk": "atacou", "fire": "usou fogo contra", "ice": "usou gelo contra"}
         print(f"{'CRÍTICO! ' if crit else ''}O inimigo {nomes_acao[acao]} {alvo['nome']} ({final} de dano)!")
 
         if crit and inimigo["rage"]:
-            alvo["skip"] = True; print(f"{alvo['nome']} foi derrubado!")
-            if not combo: combo = True; turnos_extra += 1
+            alvo["skip"] = True
+            print(f"{alvo['nome']} foi derrubado!")
+            if not combo:
+                combo = True
+                turnos_extra += 1
         elif acao == "fire" and alvo["hp"] > 0 and random.randint(1, 4) == 1:
-            alvo["fogo"] = 3; print(f"{alvo['nome']} pegou fogo!")
+            alvo["fogo"] = 3
+            print(f"{alvo['nome']} pegou fogo!")
         elif acao == "ice" and alvo["hp"] > 0 and random.randint(1, 2 if inimigo["rage"] else 3) == 1:
-            alvo["skip"] = True; print(f"{alvo['nome']} foi congelado!")
-            if inimigo["rage"] and not combo: combo = True; turnos_extra += 1
+            alvo["skip"] = True
+            print(f"{alvo['nome']} foi congelado!")
+            if inimigo["rage"] and not combo:
+                combo = True
+                turnos_extra += 1
         wait(); clear()
-    clear()
+
+clear()
 print("-----------------------------------\n        Batalha iniciada!\n-----------------------------------")
 wait(1.5); clear()
 
