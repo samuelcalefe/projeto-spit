@@ -194,7 +194,9 @@ def abrir_upgrades(j, is_p1):
         j["skills"]["ult"] = True
         print("Todas as habilidades desbloqueadas... Recebeu ULT!")
     wait(); clear()
-    
+
+# Trecho desenvolvido por Pedro
+
 def menu_mochila():
     clear()
     print(f"------------------------{p1['nome']} - Mochila------------------------")
@@ -486,3 +488,41 @@ def turno_p2():
             else: estado["coelho_t"] = 3; print("Sumonou o Coelho!")
             wait(); clear(); return
 
+# Trecho desenvolvido por Samuel
+
+def turno_inimigo():
+    if p1["hp"] <= 0 and p2["hp"] <= 0: return
+    if inimigo["skip"]:
+        print("O inimigo está atordoado e perdeu o turno!")
+        inimigo["skip"] = inimigo["frozen"] = inimigo["defend"] = inimigo["parry"] = False
+        wait(); clear(); return
+
+    turnos_extra, combo = 1, False
+    while turnos_extra > 0 and (p1["hp"] > 0 or p2["hp"] > 0) and inimigo["hp"] > 0:
+        turnos_extra -= 1
+
+        if (p1["charge"] or p1["mot_atk"] or p2["mot_atk"]) and random.randint(1, 100) <= 55:
+            inimigo["defend"] = True
+            print("O inimigo sentiu a pressão e assumiu postura defensiva!"); wait(); clear(); continue
+
+        if inimigo["rage"] and not inimigo["charge"] and not inimigo["parry"] and random.randint(1, 100) <= 30:
+            if random.randint(1, 2) == 1:
+                inimigo["charge"] = True; print("O inimigo carregou o próximo ataque!")
+            else:
+                inimigo["parry"] = True; print("O inimigo entrou em postura de Parry!")
+            wait(); clear(); continue
+
+        ratio = inimigo["hp"] / inimigo["max_hp"]
+        if inimigo["hp"] < inimigo["max_hp"] - 15 and ratio <= 0.65 and random.randint(1, 100) <= (65 if ratio <= 0.25 else 35):
+            cura = 50 if inimigo["rage"] else 30
+            inimigo["hp"] = clamp(inimigo["hp"] + cura, 0, inimigo["max_hp"])
+            print(f"O inimigo se curou em {cura} HP!"); wait(); clear(); continue
+
+        if p1["taunt_on"] and p1["hp"] > 0: alvo = p1
+        elif p1["hp"] > 0 and p2["hp"] > 0:
+            peso = 50 + (25 if p1["hp"] < p2["hp"] else -25) + (30 if p2["parry"] else 0)
+            alvo = p1 if random.randint(1, 100) <= clamp(peso, 10, 90) else p2
+        else:
+            alvo = p1 if p1["hp"] > 0 else p2
+
+        acao = random.choice(["atk", "fire", "ice"] + (["aoe"] if inimigo["rage"] else []))
