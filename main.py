@@ -194,3 +194,61 @@ def abrir_upgrades(j, is_p1):
         j["skills"]["ult"] = True
         print("Todas as habilidades desbloqueadas... Recebeu ULT!")
     wait(); clear()
+    
+def menu_mochila():
+    clear()
+    print(f"------------------------{p1['nome']} - Mochila------------------------")
+    catalogo = [
+        ([1, 2], "Poção de vida", "Cura 20 HP"),
+        ([6, 7], "Poção de energia", "Recupera 20 SP"),
+        ([3, 8], "Poção de motivação", "Motiva aliado (ATK+ e DEF+)"),
+        ([4, 9], "Menta da vida", f"Revive {p2['nome']} com 40 HP"),
+        ([5], "Refrescador", "Restaura HP e SP ao máximo"),
+        ([10], "Proteína pura", "Enche carga do Ult para 100%")
+    ]
+    for ids, nome, desc in catalogo:
+        disp = [i for i in ids if i in estado["inv"]]
+        if disp:
+            print(f"{', '.join(f'[{i}]' for i in disp)} {nome} (x{len(disp)}) - {desc}")
+    print("[0] Voltar")
+    item = ler_opcao("Escolha um item: ", estado["inv"] + [0])
+    if item == 0:
+        clear(); return False
+
+
+    if item in [4, 9]:
+        if p2["hp"] > 0:
+            print(f"{p2['nome']} já está vivo!"); wait(); clear(); return False
+        p2["hp"] = 40
+        print(f"{p2['nome']} foi revivido!")
+        estado["inv"].remove(item); wait(); clear(); return True
+
+
+    print(f"[1] {p1['nome']} | [2] {p2['nome']} | [0] Voltar")
+    alvo_id = ler_opcao("Em quem usar: ", [0, 1, 2])
+    if alvo_id == 0:
+        clear(); return False
+    alvo = p1 if alvo_id == 1 else p2
+
+
+    if alvo["hp"] <= 0:
+        print(f"{alvo['nome']} está morto!"); wait(); clear(); return False
+
+
+    if item in [1, 2]:
+        alvo["hp"] = clamp(alvo["hp"] + 20, 0, alvo["max_hp"])
+    elif item in [6, 7]:
+        alvo["sp"] = clamp(alvo["sp"] + 20, 0, alvo["max_sp"])
+    elif item in [3, 8]:
+        alvo["mot_atk"] = alvo["mot_def"] = True
+    elif item == 5:
+        alvo["hp"], alvo["sp"] = alvo["max_hp"], alvo["max_sp"]
+    elif item == 10:
+        if not alvo["skills"]["ult"]:
+            print("Ult não desbloqueado!"); wait(); clear(); return False
+        alvo["ult"] = 100
+
+
+    print(f"{alvo['nome']} usou o item!")
+    estado["inv"].remove(item); wait(); clear()
+    return True
