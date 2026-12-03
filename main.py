@@ -67,3 +67,130 @@ def mostrar_status(j):
     print(f"HP do {j['nome']}: {j['hp']}/{j['max_hp']}")
     print(f"SP do {j['nome']}: {j['sp']}/{j['max_sp']}")
     print(f"HP do inimigo: {inimigo['hp']}/{inimigo['max_hp']}")
+
+#Trecho desenvolvido por Téo
+def dano_no_inimigo(dano, atacante, pode_parry=True):
+    if pode_parry and inimigo["parry"]:
+        inimigo["parry"] = False
+        print(f"O inimigo deu parry e refletiu {dano} de dano em {atacante['nome']}!")
+        atacante["hp"] = clamp(atacante["hp"] - dano, 0, atacante["max_hp"])
+        estado["dano_levado"] += dano
+        return 0
+    if inimigo["defend"]:
+        dano //= 2
+        inimigo["defend"] = False
+        print("O inimigo defendeu e reduziu o dano pela metade!")
+    real = min(inimigo["hp"], dano)
+    inimigo["hp"] -= real
+    estado["dano_causado"] += real
+    atacante["dano"] += real
+    return real
+
+
+def dano_no_jogador(j, dano):
+    if j == p2 and p1["block"]:
+        abs_dano = dano // 2
+        dano -= abs_dano
+        final_p1 = max(0, abs_dano - p1["def"]) // (2 if p1["defend"] else 1)
+        p1["hp"] = clamp(p1["hp"] - final_p1, 0, p1["max_hp"])
+        estado["dano_levado"] += final_p1
+        print(f"{p1['nome']} bloqueou e absorveu {final_p1} do dano!")
+        p1["block"] = False
+
+
+    dano = max(0, dano - j["def"])
+    if j["mot_def"]:
+        dano //= 2
+        j["mot_def"] = False
+    if j["defend"]:
+        dano //= 2
+    j["hp"] = clamp(j["hp"] - dano, 0, j["max_hp"])
+    estado["dano_levado"] += dano
+    return dano
+
+
+def p1_desviou():
+    if p1["taunt_on"]:
+        return random.randint(1, 100) <= (60 if estado["speed_t"] > 0 else 40)
+    return estado["speed_t"] > 0 and random.randint(1, 4) == 1
+
+
+def processar_fogo_jogador(j):
+    if j["fogo"] > 0:
+        print(f"{j['nome']} está queimando! -10 HP")
+        j["hp"] = clamp(j["hp"] - 10, 0, j["max_hp"])
+        estado["dano_levado"] += 10
+        j["fogo"] -= 1
+        if j["fogo"] == 0:
+            print(f"O fogo de {j['nome']} apagou...")
+        wait(); clear()
+
+
+def abrir_upgrades(j, is_p1):
+    print(f"------------------{j['nome']} - UPGRADE-----------------")
+    dobro = [random.randint(1, 5) == 5 for _ in range(3)]
+    nomes = [("ATK", "ataque"), ("DEF", "defesa"), ("HP", "HP máximo")] if is_p1 else [("MAG", "magia"), ("DEF", "defesa"), ("SP", "SP máximo")]
+    
+    for idx, ((sigla, desc), d) in enumerate(zip(nomes, dobro), 1):
+        mult = "++++ | (2X)" if d else "++   |"
+        val = (20 if idx == 3 else 6) if d else (10 if idx == 3 else 3)
+        print(f"[{idx}] {sigla}{mult} Aumenta {desc} em {val}.")
+
+
+    opcoes = [1, 2, 3]
+    desbloqueios = [
+        (4, 6, "taunt", "TAUNT", "habilidade Taunt"),
+        (5, 9, "charge", "CHRG", "habilidade Charge"),
+        (6, 12, "steal", "STEAL", "habilidade Life Steal")
+    ] if is_p1 else [
+        (4, 6, "parry", "PARRY", "habilidade Parry"),
+        (5, 9, "sac", "SAC", "habilidade Sacrifice"),
+        (6, 12, "summon", "ANIM", "livro de animais")
+    ]
+
+
+    for op, turno_req, chave, sigla, desc in desbloqueios:
+        if estado["turnos"] >= turno_req and not j["skills"][chave]:
+            print(f"[{op}] {sigla:<6}| Desbloqueia {desc}.")
+            opcoes.append(op)
+
+
+    if is_p1 and not p1["skills"]["inv"] and random.randint(1, 5) == 5:
+        print("[7] INV   | Drop raro! Recebe uma mochila de itens.")
+        opcoes.append(7)
+
+
+    esc = ler_opcao("Escolha seu upgrade: ", opcoes)
+    estado["upgrades"] += 1
+
+
+    if esc in [1, 2, 3]:
+        d = dobro[esc - 1]
+        if esc == 1:
+            chave = "atk" if is_p1 else "mag"
+            j[chave] += 6 if d else 3
+        elif esc == 2:
+            j["def"] += 6 if d else 3
+        elif esc == 3:
+            if is_p1:
+                ganho = 20 if d else 10
+                j["max_hp"] += ganho; j["hp"] += ganho
+            else:
+                j["max_sp"] += 20 if d else 10
+                j["sp"] += 30 if d else 15
+        j["sp"] = clamp(j["sp"] + 5, 0, j["max_sp"])
+        print("Upgrade aplicado e +5 SP restaurado!")
+    elif esc == 7:
+        p1["skills"]["inv"] = True
+        print("Recebeu a mochila de itens!")
+    else:
+        chave = desbloqueios[esc - 4][2]
+        j["skills"][chave] = True
+        print(f"Desbloqueou {desbloqueios[esc - 4][4]}!")
+
+
+    req_ult = ["taunt", "charge", "steal"] if is_p1 else ["parry", "sac", "summon"]
+    if not j["skills"]["ult"] and all(j["skills"][k] for k in req_ult):
+        j["skills"]["ult"] = True
+        print("Todas as habilidades desbloqueadas... Recebeu ULT!")
+    wait(); clear()
