@@ -357,3 +357,132 @@ def turno_p1():
         elif acao == 5:
             print(f"Passou o turno para {p2['nome']}!"); wait(1.5); clear(); turno_p2(); return
 
+def turno_p2():
+    if p2["hp"] <= 0: return
+    p2["defend"] = p2["parry"] = False
+    if p2["skip"]:
+        mostrar_status(p2); print(f"{p2['nome']} não pode se mexer!")
+        p2["skip"] = False; wait(); clear(); return
+    if estado["coelho_t"] > 0:
+        print(f"O coelho curou {p2['nome']} em 10 HP!")
+        p2["hp"] = clamp(p2["hp"] + 10, 0, p2["max_hp"])
+
+
+    while p2["hp"] > 0 and inimigo["hp"] > 0:
+        mostrar_status(p2)
+        ops = [1, 2, 3] + ([4] if p2["skills"]["summon"] else [])
+        print("[1] Atacar | [2] Magia | [3] Defender" + (" | [4] Sumonar" if 4 in ops else ""))
+        acao = ler_opcao("O que fazer: ", ops)
+
+
+        if acao == 1:
+            dmg = random.randint(4, 16) + (7 if inimigo["def_debuff"] > 0 else 0)
+            if p2["mot_atk"]: dmg *= 2; p2["mot_atk"] = False
+            real = dano_no_inimigo(dmg, p2)
+            print(f"{p2['nome']} atacou e causou {real} de dano!")
+            if real > 0 and random.randint(1, 6) == 6 and inimigo["hp"] > 0:
+                inimigo["distress"] = 3; print("O inimigo ficou distressado! (-ATK)")
+            wait(); clear(); return
+
+
+        elif acao == 2:
+            clear(); mostrar_status(p2)
+            print(f"[5] Ice (9 SP) | [6] Pray (10 SP) | [7] Motivate (15 SP) | [8] Health Song (20 SP)")
+            m_ops = [0, 5, 6, 7, 8]
+            if p2["skills"]["parry"]: print("[9] Parry (18 SP)"); m_ops.append(9)
+            if p2["skills"]["sac"]: print("[10] Sacrifice (20 HP)"); m_ops.append(10)
+            if p2["skills"]["ult"]: print(f"[11] Ult (40 HP) [{p2['ult']}%]"); m_ops.append(11)
+            print("[0] Voltar")
+            mag = ler_opcao("Magia: ", m_ops)
+            if mag == 0: clear(); continue
+
+
+            if mag == 10:
+                if p2["hp"] <= 20: print("HP insuficiente!"); wait(); clear(); continue
+                p2["hp"] -= 20
+                p1["sp"] = clamp(p1["sp"] + 15, 0, p1["max_sp"])
+                p2["sp"] = clamp(p2["sp"] + p2["max_sp"] // 2, 0, p2["max_sp"])
+                print("Sacrificou HP para restaurar SP dos aliados!"); wait(); clear(); return
+
+
+            if mag == 11:
+                if p2["ult"] < 100 or p2["hp"] <= 40: print("Carga ou HP insuficiente!"); wait(); clear(); continue
+                p2["ult"] = 0; p2["hp"] -= 40; p2["sp"] = p2["max_sp"]
+                inimigo["atk_debuff"] = inimigo["def_debuff"] = 3
+                real = dano_no_inimigo(50, p2, False)
+                print(f"ULT! Causou {real} de dano, aplicou debuffs e encheu SP!"); wait(); clear(); return
+
+
+            custos = {5: 9, 6: 10, 7: 15, 8: 20, 9: 18}
+            if p2["sp"] < custos[mag]: print("SP insuficiente!"); wait(); clear(); continue
+
+
+            if mag == 5:
+                p2["sp"] -= 9
+                dmg = random.randint(8, 36) + p2["mag"] + (7 if inimigo["def_debuff"] > 0 else 0)
+                if p2["mot_atk"]: dmg *= 2; p2["mot_atk"] = False
+                if inimigo["fogo"] > 0:
+                    dmg = int(dmg * 1.5); inimigo["fogo"] = 0; print("Choque térmico! Dano ampliado!")
+                real = dano_no_inimigo(dmg, p2)
+                print(f"{p2['nome']} usou Ice e causou {real} de dano!")
+                if real > 0 and random.randint(1, 3) == 3 and inimigo["hp"] > 0:
+                    inimigo["skip"] = inimigo["frozen"] = True; print("Congelou o inimigo!")
+                wait(); clear(); return
+
+
+            elif mag in [6, 7]:
+                print(f"[1] {p1['nome']} | [2] {p2['nome']} | [0] Voltar")
+                alvo_id = ler_opcao("Alvo: ", [0, 1, 2])
+                if alvo_id == 0: clear(); continue
+                alvo = p1 if alvo_id == 1 else p2
+                if alvo["hp"] <= 0: print(f"{alvo['nome']} está morto!"); wait(); clear(); continue
+                p2["sp"] -= custos[mag]
+                if mag == 6:
+                    cura = p2["heal"] + p2["mag"]
+                    alvo["hp"] = clamp(alvo["hp"] + cura, 0, alvo["max_hp"])
+                    print(f"Curou {alvo['nome']} em {cura} HP!")
+                else:
+                    alvo["mot_atk"] = alvo["mot_def"] = True
+                    print(f"{alvo['nome']} foi motivado! (ATK+ e DEF+)")
+                wait(); clear(); return
+
+
+            elif mag == 8:
+                s_ops = [0, 1] + ([2] if p1["hp"] <= 0 else [])
+                print("[1] Curar todos" + (f" | [2] Reviver {p1['nome']}" if 2 in s_ops else "") + " | [0] Voltar")
+                esc = ler_opcao("Música: ", s_ops)
+                if esc == 0: clear(); continue
+                p2["sp"] -= 20
+                if esc == 1:
+                    cura = 15 + p2["mag"]
+                    for j in [p1, p2]:
+                        if j["hp"] > 0: j["hp"] = clamp(j["hp"] + cura, 0, j["max_hp"])
+                    print(f"Ambos os jogadores foram curados em {cura} HP!")
+                else:
+                    p1["hp"] = p1["max_hp"] // 2
+                    print(f"{p1['nome']} foi revivido!")
+                wait(); clear(); return
+
+
+            elif mag == 9:
+                p2["sp"] -= 18; p2["parry"] = True
+                print("Entrou em postura de Parry por 1 turno!"); wait(); clear(); return
+
+
+        elif acao == 3:
+            p2["sp"] = clamp(p2["sp"] + 15, 0, p2["max_sp"]); p2["defend"] = True
+            print(f"{p2['nome']} defendeu e recuperou 15 SP!"); wait(); clear(); return
+
+
+        elif acao == 4:
+            clear()
+            print("[1] Lobo - Ataca por 3 turnos (20 SP) | [2] Coelho - Cura por 3 turnos (20 SP) | [0] Voltar")
+            ani = ler_opcao("Sumonar: ", [0, 1, 2])
+            if ani == 0: clear(); continue
+            if p2["sp"] < 20: print("SP insuficiente!"); wait(); clear(); continue
+            if estado["lobo_t"] > 0 or estado["coelho_t"] > 0: print("Já existe um animal ativo!"); wait(); clear(); continue
+            p2["sp"] -= 20
+            if ani == 1: estado["lobo_t"] = 3; print("Sumonou o Lobo!")
+            else: estado["coelho_t"] = 3; print("Sumonou o Coelho!")
+            wait(); clear(); return
+
