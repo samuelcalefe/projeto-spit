@@ -252,3 +252,108 @@ def menu_mochila():
     print(f"{alvo['nome']} usou o item!")
     estado["inv"].remove(item); wait(); clear()
     return True
+
+def turno_p1():
+    if p1["hp"] <= 0: return
+    p1["defend"] = p1["block"] = False
+    if p1["skip"]:
+        mostrar_status(p1); print(f"{p1['nome']} não pode se mexer!")
+        p1["skip"] = False; wait(); clear(); return
+    if estado["coelho_t"] > 0:
+        print(f"O coelho curou {p1['nome']} em 10 HP!")
+        p1["hp"] = clamp(p1["hp"] + 10, 0, p1["max_hp"])
+
+
+    while p1["hp"] > 0 and inimigo["hp"] > 0:
+        mostrar_status(p1)
+        print(f"[1] Atacar | [2] Habilidades | [3] Defender", end="")
+        ops = [1, 2, 3]
+        if p1["skills"]["inv"]: print(f" | [4] Itens ({len(estado['inv'])})", end=""); ops.append(4)
+        if inimigo["skip"] and p2["hp"] > 0: print(f" | [5] Trocar", end=""); ops.append(5)
+        print()
+        acao = ler_opcao("O que fazer: ", ops)
+
+
+        if acao == 1:
+            dmg = random.randint(6, 24) + p1["atk"] + (7 if inimigo["def_debuff"] > 0 else 0)
+            crit = random.randint(3 if p1["charge"] else 1, 6) == 6
+            if p1["mot_atk"] or p1["charge"]:
+                dmg *= 2; p1["mot_atk"] = p1["charge"] = False
+            if crit: dmg = int(dmg * 1.5)
+            real = dano_no_inimigo(dmg, p1)
+            if real > 0:
+                print(f"{'CRÍTICO! Derrubou o inimigo! ' if crit else ''}{p1['nome']} causou {real} de dano!")
+                if crit:
+                    inimigo["skip"] = True; wait(); clear()
+                    if inimigo["hp"] > 0: print("--- TURNO EXTRA! ---"); continue
+            wait(); clear(); return
+
+
+        elif acao == 2:
+            clear(); mostrar_status(p1)
+            print("[5] Slash (25 HP) | [6] Block (6 SP) | [7] Fire (8 SP) | [8] Adrenaline (9 SP)")
+            h_ops = [0, 5, 6, 7, 8]
+            if p1["skills"]["taunt"]: print("[9] Taunt (9 SP)"); h_ops.append(9)
+            if p1["skills"]["charge"]: print("[10] Charge (12 SP)"); h_ops.append(10)
+            if p1["skills"]["steal"]: print("[11] Life Steal (10 SP)"); h_ops.append(11)
+            if p1["skills"]["ult"]: print(f"[12] Ult (20 SP) [{p1['ult']}%]"); h_ops.append(12)
+            print("[0] Voltar")
+            hab = ler_opcao("Habilidade: ", h_ops)
+            if hab == 0: clear(); continue
+
+
+            if hab == 5:
+                if p1["hp"] <= 25: print("HP insuficiente!"); wait(); clear(); continue
+                dmg = random.randint(10, 40) + p1["atk"] + (7 if inimigo["def_debuff"] > 0 else 0)
+                crit = inimigo["frozen"] or (random.randint(2 if p1["charge"] else 1, 3) == 3)
+                if p1["mot_atk"] or p1["charge"]: dmg *= 2; p1["mot_atk"] = p1["charge"] = False
+                if crit: dmg = int(dmg * 1.5)
+                p1["hp"] -= 25
+                real = dano_no_inimigo(dmg, p1)
+                if real > 0:
+                    print(f"{'CRÍTICO! ' if crit else ''}{p1['nome']} usou Slash e causou {real} de dano!")
+                    if crit:
+                        inimigo["skip"] = True; inimigo["frozen"] = False; wait(); clear()
+                        if inimigo["hp"] > 0: print("--- TURNO EXTRA! ---"); continue
+                wait(); clear(); return
+
+
+            custos = {6: 6, 7: 8, 8: 9, 9: 9, 10: 12, 11: 10, 12: 20}
+            if p1["sp"] < custos[hab]: print("SP insuficiente!"); wait(); clear(); continue
+            if hab == 6 and p2["hp"] <= 0: print(f"{p2['nome']} está morto!"); wait(); clear(); continue
+            if hab == 12 and p1["ult"] < 100: print("Carga insuficiente!"); wait(); clear(); continue
+
+
+            p1["sp"] -= custos[hab]
+            if hab == 6: p1["block"] = True; print(f"Protegendo {p2['nome']}!")
+            elif hab == 7:
+                dmg = random.randint(8, 32) + p1["atk"] + (7 if inimigo["def_debuff"] > 0 else 0)
+                if p1["mot_atk"]: dmg *= 2; p1["mot_atk"] = False
+                real = dano_no_inimigo(dmg, p1)
+                print(f"{p1['nome']} usou Fire e causou {real} de dano!")
+                if real > 0 and random.randint(1, 3) == 3 and inimigo["hp"] > 0:
+                    inimigo["fogo"] = 3; print("O inimigo pegou fogo!")
+            elif hab == 8: estado["speed_t"] = 3; print("Reflexos aumentados por 3 turnos!")
+            elif hab == 9: p1["taunt_on"] = True; p1["taunt_t"] = 3; print(f"{p1['nome']} provocou o inimigo!")
+            elif hab == 10: p1["charge"] = True; print("Próximo ataque carregado!")
+            elif hab == 11:
+                real = dano_no_inimigo(int(p1["max_hp"] * 0.25), p1)
+                p1["hp"] = clamp(p1["hp"] + real, 0, p1["max_hp"])
+                print(f"Roubou {real} HP do inimigo!")
+            elif hab == 12:
+                p1["ult"] = 0; inimigo["skip"] = True
+                real = dano_no_inimigo(75 + p1["atk"], p1, False)
+                p1["hp"] = clamp(p1["hp"] + 15, 0, p1["max_hp"])
+                if p2["hp"] > 0: p2["hp"] = clamp(p2["hp"] + 15, 0, p2["max_hp"])
+                print(f"ULT! Causou {real} de dano, atordoou e curou aliados!")
+            wait(); clear(); return
+
+
+        elif acao == 3:
+            p1["sp"] = clamp(p1["sp"] + 10, 0, p1["max_sp"]); p1["defend"] = True
+            print(f"{p1['nome']} defendeu e recuperou 10 SP!"); wait(); clear(); return
+        elif acao == 4:
+            if menu_mochila(): return
+        elif acao == 5:
+            print(f"Passou o turno para {p2['nome']}!"); wait(1.5); clear(); turno_p2(); return
+
